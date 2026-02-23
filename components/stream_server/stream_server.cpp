@@ -126,6 +126,14 @@ void StreamServerComponent::read() {
 
         // Fill all available contiguous space in the ring buffer.
         len = std::min<size_t>(available, std::min<size_t>(this->buf_ahead(this->buf_head_), free));
+
+        // Skip the first 2 bytes if they are 0x00, which is a common issue in Modbus TCP vs. RTU
+        if (len >= 2 && this->stream_->peek() == 0x00 && this->stream_->peek(1) == 0x00) {
+            this->stream_->read_array(buf_, 2);  // discard the two leading zero bytes
+            ESP_LOGD(TAG, "Skipped two leading zero bytes");
+            len -= 2;
+        }
+
         this->stream_->read_array(&this->buf_[this->buf_index(this->buf_head_)], len);
         this->buf_head_ += len;
     }
